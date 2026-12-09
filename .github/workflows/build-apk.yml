@@ -24,14 +24,16 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: 4. Instalar Capacitor y librerías
+      - name: 4. Instalar Capacitor y librerías locales
         run: |
           echo '{"name":"fibermap-osp","version":"1.0.0","private":true}' > package.json
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6 @capacitor/app@6 jszip jspdf --legacy-peer-deps
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6 @capacitor/app@6 maplibre-gl@4.7.1 jszip jspdf --legacy-peer-deps
 
       - name: 5. Verificar código y crear proyecto Android
         run: |
           node --check www/map-app.js
+          cp node_modules/maplibre-gl/dist/maplibre-gl.js www/maplibre-gl.js
+          cp node_modules/maplibre-gl/dist/maplibre-gl.css www/maplibre-gl.css
           cp node_modules/jszip/dist/jszip.min.js www/jszip.min.js
           cp node_modules/jspdf/dist/jspdf.umd.min.js www/jspdf.umd.min.js
           npx cap add android
