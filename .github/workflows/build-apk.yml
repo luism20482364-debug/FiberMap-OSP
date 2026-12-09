@@ -43,7 +43,7 @@ jobs:
               n = 2.0 ** zoom
               return int((lon + 180.0) / 360.0 * n), int((1.0 - math.asinh(math.tan(lat_r)) / math.pi) / 2.0 * n)
           headers = {'User-Agent': 'FiberMapOSP/1.0'}
-          for z in:
+          for z in (13, 14, 15,16):
               x1, y1 = deg2num(10.27, -66.71, z)
               x2, y2 = deg2num(10.19, -66.61, z)
               for x in range(min(x1,x2), max(x1,x2)+1):
