@@ -708,3 +708,18 @@ downloadOfflineTiles = async function() {
     : "⚠️ No se pudo descargar. Prueba cambiar entre Calles y Satélite (🛰️).";
   drawMap();
 };
+{
+  "appId": "com.fibermap.osp",
+  "appName": "FiberMap OSP",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true,
+    "allowNavigation": ["*"]
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}
