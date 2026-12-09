@@ -38,7 +38,7 @@
 <input type="file" id="importKmlInput" accept=".kml,.kmz" style="display:none;" onchange="importKmlKmzFile(event)" />
 
 <div class="topbar">
-  <h1>🗺️ FIBERMAP OSP</h1>
+  <h1>🗺️ FIBERMAP OSP • FTTH</h1>
   <div style="display:flex; gap:6px;">
     <button type="button" class="btn btn-violet" style="width:auto; padding:6px 10px; font-size:0.76rem;" onclick="document.getElementById('importKmlInput').click()">📂 Importar</button>
     <button type="button" class="btn btn-whatsapp" style="width:auto; padding:6px 10px; font-size:0.76rem;" onclick="exportKmzPackage()">📦 .KMZ</button>
@@ -93,6 +93,16 @@
       <div><label>Coca (m)</label><input type="number" id="ospReserve" value="0" min="0" step="5" /></div>
     </div>
     <div class="result-box" id="ospSummary">Listo para replanteo en campo.</div>
+  </div>
+  <div class="card" style="border-top:3px solid #8b5cf6;">
+    <h3 style="color:#a78bfa;">🔬 Inspector OZmap: Splitters, Puertos y Empalmes</h3>
+    <label>Seleccionar Elemento en el Mapa</label>
+    <select id="ozElementSelect" onchange="loadOzElementInspector()">
+      <option value="">(Toca o crea una NAP, Mufa o Poste)</option>
+    </select>
+    <div id="ozInspectorBody" style="font-size:0.82rem; color:#94a3b8;">
+      Selecciona un elemento para configurar su splitter interno, puertos libres/ocupados o matriz de fusiones.
+    </div>
   </div>
 
   <div class="grid-2">
