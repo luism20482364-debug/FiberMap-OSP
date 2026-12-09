@@ -448,3 +448,182 @@ renderTiaPalette();
 initTouchPanAndTap();
 drawMap();
 centerOnGps(true);
+// =========================================================================
+// MOTOR TOPOLÓGICO ESTILO OZMAP: SPLITTERS NAP, PUERTOS Y FUSIONES MUFA
+// =========================================================================
+function refreshOzSelector() {
+  var sel = document.getElementById('ozElementSelect');
+  if (!sel) return;
+  if (ospNodes.length === 0) {
+    sel.innerHTML = '<option value="">(Crea una NAP, Mufa o Poste en el mapa)</option>';
+    document.getElementById('ozInspectorBody').innerHTML = "Sin elementos registrados aún.";
+    return;
+  }
+  sel.innerHTML = ospNodes.map(function(n) {
+    return '<option value="' + n.id + '">[' + n.type + '] ' + n.name + ' (' + TIA_COLORS.at(n.colorIdx).name + ')</option>';
+  }).join('');
+  loadOzElementInspector();
+}
+
+function loadOzElementInspector() {
+  var sel = document.getElementById('ozElementSelect');
+  var body = document.getElementById('ozInspectorBody');
+  if (!sel || !body) return;
+
+  var id = parseInt(sel.value);
+  var node = ospNodes.find(function(n) { return n.id === id; });
+  if (!node) return;
+
+  // Centrar mapa en el elemento seleccionado
+  mapCenter = { lat: node.lat, lng: node.lng };
+  drawMap();
+
+  if (node.type === 'NAP') {
+    if (!node.ozData) {
+      node.ozData = { splitter: "1:8", inPower: -10.5, ports: Array(8).fill("") };
+    }
+    var spLoss = node.ozData.splitter === "1:16" ? 13.8 : (node.ozData.splitter === "1:4" ? 7.2 : 10.5);
+    var outEst = (node.ozData.inPower - spLoss).toFixed(2);
+    var freeCount = node.ozData.ports.filter(function(p) { return !p; }).length;
+
+    var portsHtml = node.ozData.ports.map(function(client, idx) {
+      var isBusy = client && client.trim() !== "";
+      var badge = isBusy
+        ? '<span style="color:#f43f5e; font-weight:bold;">● Ocupado: ' + client + '</span>'
+        : '<span style="color:#10b981; font-weight:bold;">● Libre (' + outEst + ' dBm)</span>';
+      return '<div style="display:flex; justify-content:space-between; align-items:center; background:#162033; padding:6px 8px; border-radius:6px; margin-bottom:4px;">' +
+        '<span>P' + (idx + 1) + ': ' + badge + '</span>' +
+        '<button type="button" class="btn btn-dark" style="width:auto; padding:3px 8px; font-size:0.72rem;" onclick="assignNapPortClient(' + node.id + ',' + idx + ')">' + (isBusy ? 'Editar' : '+ Abonado') + '</button>' +
+      '</div>';
+    }).join('');
+
+    body.innerHTML =
+      '<div class="grid-2" style="margin-top:6px;">' +
+        '<div><label>Splitter Interno</label><select onchange="updateNapSplitter(' + node.id + ', this.value)">' +
+          '<option value="1:4"' + (node.ozData.splitter === '1:4' ? ' selected' : '') + '>1:4 (-7.2 dB)</option>' +
+          '<option value="1:8"' + (node.ozData.splitter === '1:8' ? ' selected' : '') + '>1:8 (-10.5 dB)</option>' +
+          '<option value="1:16"' + (node.ozData.splitter === '1:16' ? ' selected' : '') + '>1:16 (-13.8 dB)</option>' +
+        '</select></div>' +
+        '<div><label>Potencia Entrada (dBm)</label><input type="number" step="0.1" value="' + node.ozData.inPower + '" onchange="updateNapInPower(' + node.id + ', this.value)" /></div>' +
+      '</div>' +
+      '<div style="margin-bottom:6px; color:#38bdf8;">Potencia Salida Est.: <strong>' + outEst + ' dBm</strong> • Puertos Libres: <strong>' + freeCount + '/' + node.ozData.ports.length + '</strong></div>' +
+      portsHtml;
+  } else if (node.type === 'MUFA') {
+    if (!node.splices) node.splices = [];
+    var spHtml = node.splices.length === 0
+      ? '<div style="padding:6px 0;">Sin fusiones registradas aún.</div>'
+      : node.splices.map(function(s, i) {
+          return '<div style="background:#162033; padding:6px 8px; border-radius:6px; margin-bottom:4px; display:flex; justify-content:space-between;">' +
+            '<span>🔗 ' + s.from + ' ➔ <strong>' + s.to + '</strong></span>' +
+            '<button type="button" onclick="removeMufaSplice(' + node.id + ',' + i + ')" style="background:#f43f5e; color:#fff; border:none; border-radius:4px; padding:1px 6px;">✕</button>' +
+          '</div>';
+        }).join('');
+
+    body.innerHTML =
+      '<div style="margin-top:6px;"><strong>Matriz de Empalmes / Fusiones:</strong></div>' +
+      spHtml +
+      '<button type="button" class="btn btn-cyan" style="margin-top:6px; padding:7px;" onclick="addMufaSplice(' + node.id + ')">➕ Registrar Fusión (Hilo A ➔ Hilo B)</button>';
+  } else {
+    body.innerHTML =
+      '<div style="background:#162033; padding:8px; border-radius:7px; margin-top:6px;">' +
+        '<div><strong>Poste:</strong> ' + node.pole + ' | <strong>Herraje:</strong> ' + node.hardware + '</div>' +
+        '<div><strong>Reserva (Coca):</strong> ' + node.reserveM + ' m | <strong>GPS:</strong> ' + node.lat.toFixed(6) + ', ' + node.lng.toFixed(6) + '</div>' +
+      '</div>';
+  }
+}
+function updateNapSplitter(id, sp) {
+  var node = ospNodes.find(function(n) { return n.id === id; });
+  if (!node) return;
+  var count = sp === "1:16" ? 16 : (sp === "1:4" ? 4 : 8);
+  node.ozData.splitter = sp;
+  node.ozData.ports = Array(count).fill("");
+  loadOzElementInspector();
+}
+
+function updateNapInPower(id, val) {
+  var node = ospNodes.find(function(n) { return n.id === id; });
+  if (!node) return;
+  node.ozData.inPower = parseFloat(val) || -10.5;
+  loadOzElementInspector();
+}
+
+function assignNapPortClient(id, portIdx) {
+  var node = ospNodes.find(function(n) { return n.id === id; });
+  if (!node) return;
+  var current = node.ozData.ports.at(portIdx) || "";
+  var name = prompt("Abonado en Puerto " + (portIdx + 1) + " (Deja vacío para liberar):", current);
+  if (name === null) return;
+  node.ozData.ports[portIdx] = name.trim();
+  loadOzElementInspector();
+}
+
+function addMufaSplice(id) {
+  var node = ospNodes.find(function(n) { return n.id === id; });
+  if (!node) return;
+  var fromH = prompt("Hilo Origen (Ej. Troncal 24H - Hilo 1 Azul):", "Troncal 24H - Hilo 1 Azul");
+  if (!fromH) return;
+  var toH = prompt("Hilo Destino (Ej. Derivación NAP-01 - Hilo 1 Azul):", "Derivación NAP-01 - Hilo 1 Azul");
+  if (!toH) return;
+  node.splices.push({ from: fromH, to: toH });
+  loadOzElementInspector();
+}
+
+function removeMufaSplice(id, idx) {
+  var node = ospNodes.find(function(n) { return n.id === id; });
+  if (!node) return;
+  node.splices.splice(idx, 1);
+  loadOzElementInspector();
+}
+
+// Conectar actualización automática del Inspector OZmap al agregar o importar elementos
+var origUpdateSummary = updateOspSummary;
+updateOspSummary = function() {
+  origUpdateSummary();
+  refreshOzSelector();
+};
+
+// Exportación KMZ estructurada por Carpetas estilo OZmap
+exportKmzPackage = async function() {
+  if (ospNodes.length === 0 && ospRoutes.length === 0) { alert("Marca puntos o rutas primero."); return; }
+  var styles = TIA_COLORS.map(function(c, idx) {
+    return '<Style id="tia_' + idx + '"><IconStyle><color>' + c.kml + '</color><scale>1.2</scale><Icon><href>http://google.com</href></Icon></IconStyle><LineStyle><color>' + c.kml + '</color><width>4</width></LineStyle></Style>';
+  }).join('');
+
+  var folderNaps = '', folderMufas = '', folderPostes = '', folderRutas = '';
+
+  ospNodes.forEach(function(n) {
+    var tia = TIA_COLORS.at(n.colorIdx);
+    var extraDesc = "";
+    if (n.type === 'NAP' && n.ozData) {
+      var free = n.ozData.ports.filter(function(p) { return !p; }).length;
+      extraDesc = "<br/><b>Splitter:</b> " + n.ozData.splitter + "<br/><b>Puertos Libres:</b> " + free + "/" + n.ozData.ports.length;
+    } else if (n.type === 'MUFA' && n.splices) {
+      extraDesc = "<br/><b>Fusiones:</b> " + n.splices.length + " empalmes";
+    }
+    var pm = '<Placemark><name>' + n.name + '</name><styleUrl>#tia_' + n.colorIdx + '</styleUrl><description><![CDATA[<b>Elemento:</b> ' + n.type + '<br/><b>Color TIA:</b> ' + tia.name + '<br/><b>Poste:</b> ' + n.pole + '<br/><b>Herraje:</b> ' + n.hardware + '<br/><b>Reserva:</b> ' + n.reserveM + ' m' + extraDesc + ']]></description><Point><coordinates>' + n.lng + ',' + n.lat + ',0</coordinates></Point></Placemark>';
+    if (n.type === 'NAP') folderNaps += pm;
+    else if (n.type === 'MUFA') folderMufas += pm;
+    else folderPostes += pm;
+  });
+
+  ospRoutes.forEach(function(r) {
+    var coords = r.points.map(function(pt) { return pt.at(1) + ',' + pt.at(0) + ',0'; }).join(' ');
+    folderRutas += '<Placemark><name>' + r.name + ' (' + r.meters.toFixed(1) + ' m)</name><styleUrl>#tia_' + r.colorIdx + '</styleUrl><LineString><tessellate>1</tessellate><coordinates>' + coords + '</coordinates></LineString></Placemark>';
+  });
+
+  var kml = '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://opengis.net"><Document><name>FiberMap_OZmap_Project</name>' + styles +
+    '<Folder><name>01_Cajas_NAP</name>' + folderNaps + '</Folder>' +
+    '<Folder><name>02_Mufas_Empalme</name>' + folderMufas + '</Folder>' +
+    '<Folder><name>03_Postes_Herrajes</name>' + folderPostes + '</Folder>' +
+    '<Folder><name>04_Tendido_Fibra</name>' + folderRutas + '</Folder>' +
+  '</Document></kml>';
+
+  if (typeof JSZip !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem && window.Capacitor.Plugins.Share) {
+    var zip = new JSZip(); zip.file("doc.kml", kml);
+    var b64 = await zip.generateAsync({ type: "base64" });
+    var s = await window.Capacitor.Plugins.Filesystem.writeFile({ path: "FiberMap_OZmap_" + Date.now() + ".kmz", data: b64, directory: 'CACHE' });
+    await window.Capacitor.Plugins.Share.share({ title: "Proyecto KMZ FiberMap OSP", url: s.uri });
+  }
+};
+
+refreshOzSelector();
