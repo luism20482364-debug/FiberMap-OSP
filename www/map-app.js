@@ -627,3 +627,84 @@ exportKmzPackage = async function() {
 };
 
 refreshOzSelector();
+// =========================================================================
+// MOTOR DE LECTURA BASE64 NATIVA EN ANDROID (GARANTIZA IMAGEN EN CANVAS)
+// =========================================================================
+getLocalTile = function(z, x, y) {
+  var key = baseStyle + "_" + z + "_" + x + "_" + y;
+  if (tileCache[key]) return tileCache[key];
+
+  var hasTile = localStorage.getItem("fmap_has_" + key);
+  var fs = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) ? window.Capacitor.Plugins.Filesystem : null;
+
+  if (hasTile && fs) {
+    tileCache[key] = "loading";
+    var fname = "fmap_" + key + ".png";
+    fs.readFile({ path: fname, directory: 'DATA' }).then(function(res) {
+      if (res && res.data) {
+        var img = new Image();
+        img.onload = function() { drawMap(); };
+        img.src = "data:image/png;base64," + res.data;
+        tileCache[key] = img;
+      } else {
+        delete tileCache[key];
+      }
+    }).catch(function() { delete tileCache[key]; });
+  }
+  return null;
+};
+
+downloadOfflineTiles = async function() {
+  var center = userGps || mapCenter;
+  var st = document.getElementById('downloadStatus');
+  var levels = new Array(15, 16, 17, 18);
+  var queue = [];
+
+  levels.forEach(function(z) {
+    var wPx = gpsToWorldPx(center.lat, center.lng, z);
+    var cx = Math.floor(wPx.x / 256), cy = Math.floor(wPx.y / 256);
+    var rad = (z >= 17) ? 2 : 1;
+    for (var dx = -rad; dx <= rad; dx++) {
+      for (var dy = -rad; dy <= rad; dy++) {
+        queue.push({ z: z, x: cx + dx, y: cy + dy });
+      }
+    }
+  });
+
+  var fs = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) ? window.Capacitor.Plugins.Filesystem : null;
+  var subs = new Array("a", "b", "c", "d");
+  var ok = 0;
+
+  for (var i = 0; i < queue.length; i++) {
+    var t = queue.at(i);
+    var sub = subs.at(i % 4);
+    st.innerHTML = "📥 Guardando mapa en Base64: <strong>" + (i + 1) + " / " + queue.length + "</strong> (" + ok + " listos)...";
+
+    var url = (baseStyle === "sat")
+      ? "https://arcgisonline.com" + t.z + "/" + t.y + "/" + t.x
+      : "https://" + sub + "about:sanitized" + t.z + "/" + t.y + "/" + t.x + ".png";
+
+    var key = baseStyle + "_" + t.z + "_" + t.x + "_" + t.y;
+    var fname = "fmap_" + key + ".png";
+
+    try {
+      if (fs && fs.downloadFile) {
+        await fs.downloadFile({ url: url, path: fname, directory: 'DATA' });
+        var fileRead = await fs.readFile({ path: fname, directory: 'DATA' });
+        if (fileRead && fileRead.data && fileRead.data.length > 100) {
+          localStorage.setItem("fmap_has_" + key, "1");
+          var img = new Image();
+          img.onload = function() { drawMap(); };
+          img.src = "data:image/png;base64," + fileRead.data;
+          tileCache[key] = img;
+          ok++;
+        }
+      }
+    } catch (e) {}
+  }
+
+  st.innerHTML = ok > 0
+    ? "✅ <strong>Mapa Offline Listo (" + ok + " / " + queue.length + " cuadros).</strong> Ya puedes ver calles/satélite."
+    : "⚠️ No se pudo descargar. Prueba cambiar entre Calles y Satélite (🛰️).";
+  drawMap();
+};
