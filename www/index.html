@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>FiberMap OSP - Cartografía y Replanteo FTTH</title>
+  <title>FiberMap OSP - Cartografía FTTH estilo OZmap</title>
+  <link href="https://unpkg.com" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; background: #040812; color: #f8fafc; padding-bottom: 35px; }
     .topbar { background: #020617; padding: 11px 14px; border-bottom: 1.5px solid #10b981; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 1000; }
-    .topbar h1 { margin: 0; font-size: 1.05rem; color: #10b981; letter-spacing: 0.5px; }
+    .topbar h1 { margin: 0; font-size: 1.05rem; color: #10b981; }
     .container { max-width: 720px; margin: auto; padding: 12px; }
     .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 13px; margin-bottom: 12px; }
     .card h3 { margin: 0 0 9px; font-size: 0.92rem; color: #38bdf8; }
@@ -25,11 +26,7 @@
     .btn-whatsapp { background: #25D366; color: #020617; }
     .tia-palette { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-bottom: 9px; }
     .tia-btn { border-radius: 7px; padding: 6px 2px; font-size: 0.68rem; font-weight: 800; text-align: center; cursor: pointer; }
-    .map-wrap { position: relative; width: 100%; height: 390px; border-radius: 11px; border: 1.5px solid #334155; overflow: hidden; background: #07101f; margin-bottom: 9px; }
-    #ospCanvas { width: 100%; height: 390px; display: block; touch-action: none; }
-    .map-controls { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 6px; }
-    .map-btn-float { width: 38px; height: 38px; border-radius: 9px; border: 1px solid #06b6d4; background: rgba(15,23,42,0.92); color: #fff; font-weight: 900; font-size: 1.15rem; cursor: pointer; }
-    .hud-bar { position: absolute; bottom: 8px; left: 8px; right: 8px; background: rgba(2,6,23,0.85); border: 1px solid #1e293b; border-radius: 7px; padding: 5px 9px; font-size: 0.72rem; color: #38bdf8; display: flex; justify-content: space-between; font-family: monospace; }
+    #glMap { width: 100%; height: 400px; border-radius: 11px; border: 1.5px solid #334155; margin-bottom: 9px; background: #0b1324; }
     .result-box { background: #162033; border-left: 4px solid #10b981; padding: 10px; border-radius: 8px; font-size: 0.84rem; line-height: 1.45; }
   </style>
 </head>
@@ -38,7 +35,7 @@
 <input type="file" id="importKmlInput" accept=".kml,.kmz" style="display:none;" onchange="importKmlKmzFile(event)" />
 
 <div class="topbar">
-  <h1>🗺️ FIBERMAP OSP • FTTH</h1>
+  <h1>🗺️ FIBERMAP OSP</h1>
   <div style="display:flex; gap:6px;">
     <button type="button" class="btn btn-violet" style="width:auto; padding:6px 10px; font-size:0.76rem;" onclick="document.getElementById('importKmlInput').click()">📂 Importar</button>
     <button type="button" class="btn btn-whatsapp" style="width:auto; padding:6px 10px; font-size:0.76rem;" onclick="exportKmzPackage()">📦 .KMZ</button>
@@ -47,25 +44,14 @@
 
 <div class="container">
   <div class="card">
-    <div class="map-wrap">
-      <canvas id="ospCanvas" width="380" height="390"></canvas>
-      <div class="map-controls">
-        <button type="button" class="map-btn-float" onclick="changeZoom(1)">+</button>
-        <button type="button" class="map-btn-float" onclick="changeZoom(-1)">−</button>
-        <button type="button" class="map-btn-float" onclick="centerOnGps(false)" title="Mi GPS">🎯</button>
-        <button type="button" class="map-btn-float" onclick="toggleBaseStyle()" title="Calles / Satélite">🛰️</button>
-      </div>
-      <div class="hud-bar">
-        <span id="hudCoords">Lat: 10.234500, Lon: -66.659000</span>
-        <span id="hudLayer">Calles • Z17</span>
-      </div>
-    </div>
+    <div id="glMap"></div>
+    <div id="mapDiagStatus" style="font-size:0.75rem; color:#38bdf8; margin-bottom:8px; text-align:center;">Iniciando motor cartográfico WebGL...</div>
 
-    <div class="grid-2" style="margin-bottom:8px;">
-      <button type="button" class="btn btn-cyan" id="btnDownloadOffline" onclick="downloadOfflineTiles()">📥 Descargar Mapa Zona</button>
-      <button type="button" class="btn btn-dark" onclick="openInGoogleMapsApp()">🌍 Ver en Google Maps</button>
+    <div class="grid-3" style="margin-bottom:8px;">
+      <button type="button" class="btn btn-dark" onclick="centerOnGps(false)">🎯 Mi GPS</button>
+      <button type="button" class="btn btn-dark" onclick="toggleMapStyle()">🛰️ Satélite / Calles</button>
+      <button type="button" class="btn btn-cyan" onclick="openInGoogleMapsApp()">🌍 Google Maps</button>
     </div>
-    <div id="downloadStatus" style="font-size:0.76rem; color:#38bdf8; margin-bottom:8px; text-align:center;">Arrastra el mapa con 1 dedo para moverte o toca para marcar.</div>
 
     <label>Color de Hilo TIA-598-C</label>
     <div class="tia-palette" id="tiaPalette"></div>
@@ -77,7 +63,7 @@
     </div>
     <div class="grid-2" style="margin-top:8px;">
       <button type="button" class="btn btn-emerald" id="btnTrace" onclick="toggleTraceMode()">〰️ Trazar Ruta Fibra</button>
-      <button type="button" class="btn btn-dark" onclick="clearAllOsp()">🗑️ Limpiar Proyecto</button>
+      <button type="button" class="btn btn-dark" onclick="clearAllOsp()">🗑️ Limpiar</button>
     </div>
   </div>
 
@@ -94,6 +80,7 @@
     </div>
     <div class="result-box" id="ospSummary">Listo para replanteo en campo.</div>
   </div>
+
   <div class="card" style="border-top:3px solid #8b5cf6;">
     <h3 style="color:#a78bfa;">🔬 Inspector OZmap: Splitters, Puertos y Empalmes</h3>
     <label>Seleccionar Elemento en el Mapa</label>
@@ -111,6 +98,7 @@
   </div>
 </div>
 
+<script src="https://unpkg.com"></script>
 <script src="jszip.min.js"></script>
 <script src="jspdf.umd.min.js"></script>
 <script src="map-app.js"></script>
