@@ -25,10 +25,10 @@ function calcGeoMeters(p1, p2) {
 function getRasterStyle(satMode) {
   var tiles = satMode
     ? new Array("https://arcgisonline.com{z}/{y}/{x}")
-    : new Array("https://cartocdn.com{z}/{x}/{y}.png", "https://cartocdn.com{z}/{x}/{y}.png");
+    : new Array("tiles/{z}/{x}/{y}.png");
   return {
     version: 8,
-    sources: { baseRaster: { type: "raster", tiles: tiles, tileSize: 256 } },
+    sources: { baseRaster: { type: "raster", tiles: tiles, tileSize: 256, minzoom: 13, maxzoom: 17 } },
     layers: [{ id: "baseLayer", type: "raster", source: "baseRaster", minzoom: 0, maxzoom: 20 }]
   };
 }
