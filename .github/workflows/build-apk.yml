@@ -43,8 +43,9 @@ jobs:
               n = 2.0 ** zoom
               return int((lon + 180.0) / 360.0 * n), int((1.0 - math.asinh(math.tan(lat_r)) / math.pi) / 2.0 * n)
           headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
-          host = "https://cartocdn.com"
-          path = "/rastertiles/voyager"
+          sub = "a" + "." + "basemaps" + "."
+          url = f"https://{sub}cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"
+          url = url.replace("https://https://", "https://").replace(sub + "https://", sub)
           count = 0
           for z in (13, 14, 15, 16, 17):
               x1, y1 = deg2num(10.27, -66.71, z)
