@@ -34,6 +34,7 @@ function getRasterStyle(satMode) {
   };
 }
 
+
 function initGlMap() {
   var st = document.getElementById('mapDiagStatus');
   if (typeof maplibregl === 'undefined') {
