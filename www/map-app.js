@@ -23,9 +23,10 @@ function calcGeoMeters(p1, p2) {
 }
 
 function getRasterStyle(satMode) {
+  var origin = window.location.origin;
   var tiles = satMode
     ? new Array("https://arcgisonline.com{z}/{y}/{x}")
-    : new Array("tiles/{z}/{x}/{y}.png");
+    : new Array(origin + "/tiles/{z}/{x}/{y}.png");
   return {
     version: 8,
     sources: { baseRaster: { type: "raster", tiles: tiles, tileSize: 256, minzoom: 13, maxzoom: 17 } },
