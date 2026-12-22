@@ -209,3 +209,72 @@ async function exportKmzPackage() {
 
 renderTiaPalette();
 initGlMap();
+// =========================================================================
+// CONTROL DEL PANEL DESLIZABLE INFERIOR (BOTTOM SHEET ESTILO OZMAP)
+// =========================================================================
+var isSheetExpanded = false;
+
+function setBottomSheetState(expand) {
+  var sheet = document.getElementById('ozBottomSheet');
+  var hint = document.getElementById('sheetToggleHint');
+  if (!sheet) return;
+  isSheetExpanded = expand;
+  if (expand) {
+    sheet.classList.remove('collapsed');
+    sheet.classList.add('expanded');
+    if (hint) hint.innerText = "▼ Bajar Panel";
+  } else {
+    sheet.classList.remove('expanded');
+    sheet.classList.add('collapsed');
+    if (hint) hint.innerText = "▲ Subir Panel";
+  }
+}
+
+function toggleBottomSheet() {
+  setBottomSheetState(!isSheetExpanded);
+}
+
+function switchSheetTab(tabName) {
+  setBottomSheetState(true);
+  document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+  document.querySelectorAll('.tab-pane').forEach(function(p) { p.classList.remove('active'); });
+  var btn = document.getElementById('tabBtn-' + tabName);
+  var pane = document.getElementById('pane-' + tabName);
+  if (btn) btn.classList.add('active');
+  if (pane) pane.classList.add('active');
+}
+
+// Gesto táctil de deslizar arriba/abajo en la manija del panel
+(function initSheetSwipeGesture() {
+  var handle = document.querySelector('.sheet-handle-area');
+  if (!handle) return;
+  var startY = 0;
+  handle.addEventListener('touchstart', function(e) {
+    startY = e.touches.item(0).clientY;
+  }, { passive: true });
+  handle.addEventListener('touchend', function(e) {
+    var endY = e.changedTouches.item(0).clientY;
+    if (startY - endY > 25) setBottomSheetState(true);
+    else if (endY - startY > 25) setBottomSheetState(false);
+  }, { passive: true });
+})();
+
+// Sincronizar el mini-resumen cuando cambien los elementos o al tocar un marcador
+var origSummarySheet = updateOspSummary;
+updateOspSummary = function() {
+  origSummarySheet();
+  var naps = ospNodes.filter(function(n) { return n.type === 'NAP'; }).length;
+  var mufas = ospNodes.filter(function(n) { return n.type === 'MUFA'; }).length;
+  var postes = ospNodes.filter(function(n) { return n.type === 'POSTE'; }).length;
+  var routeM = ospRoutes.reduce(function(a, r) { return a + r.meters; }, 0);
+  var resM = ospNodes.reduce(function(a, n) { return a + (n.reserveM || 0); }, 0);
+  var mini = document.getElementById('miniSummaryText');
+  if (mini) mini.innerText = naps + " NAP • " + mufas + " Mufas • " + postes + " Postes • " + (routeM + resM).toFixed(0) + " m";
+};
+
+// Al tocar un marcador en el mapa, abrir automáticamente el Inspector OZmap
+var origInspector = loadOzElementInspector;
+loadOzElementInspector = function() {
+  origInspector();
+  switchSheetTab('oz');
+};
