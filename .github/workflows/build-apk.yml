@@ -29,7 +29,7 @@ jobs:
           echo '{"name":"fibermap-osp","version":"1.0.0","private":true}' > package.json
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6 @capacitor/app@6 maplibre-gl@4.7.1 jszip jspdf --legacy-peer-deps
 
-      - name: 5. Verificar código, descargar mapa local y crear proyecto Android
+      - name: 5. Descargar mapa completo Valles del Tuy y crear proyecto Android
         run: |
           node --check www/map-app.js
           cp node_modules/maplibre-gl/dist/maplibre-gl.js www/maplibre-gl.js
@@ -37,33 +37,44 @@ jobs:
           cp node_modules/jszip/dist/jszip.min.js www/jszip.min.js
           cp node_modules/jspdf/dist/jspdf.umd.min.js www/jspdf.umd.min.js
           python3 - << 'EOF'
-          import os, math, urllib.request
+          import os, math, urllib.request, time
+          from concurrent.futures import ThreadPoolExecutor
+
           def deg2num(lat, lon, zoom):
               lat_r = math.radians(lat)
               n = 2.0 ** zoom
               return int((lon + 180.0) / 360.0 * n), int((1.0 - math.asinh(math.tan(lat_r)) / math.pi) / 2.0 * n)
-          headers = {'User-Agent': 'Mozilla/5.0'}
-          sub = "a" + "." + "basemaps" + "."
-          dom = "cartocdn" + "." + "com"
-          path = "/rastertiles/voyager"
-          count = 0
-          for z in (13, 14, 15, 16, 17):
-              x1, y1 = deg2num(10.27, -66.71, z)
-              x2, y2 = deg2num(10.19, -66.61, z)
+
+          headers = {'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) FiberMapOSP/1.0'}
+          host = "tile" + "." + "openstreetmap" + "." + "org"
+          tasks = []
+
+          # Cobertura completa Valles del Tuy (Charallave, Cua, Ocumare, Yare, Sta Teresa, Sta Lucia)
+          for z in (12, 13, 14, 15, 16):
+              x1, y1 = deg2num(10.33, -66.93, z)
+              x2, y2 = deg2num(10.08, -66.54, z)
               for x in range(min(x1,x2), max(x1,x2)+1):
                   for y in range(min(y1,y2), max(y1,y2)+1):
-                      d = f"www/tiles/{z}/{x}"
-                      os.makedirs(d, exist_ok=True)
-                      url = f"https://{sub}{dom}{path}/{z}/{x}/{y}.png"
-                      try:
-                          req = urllib.request.Request(url, headers=headers)
-                          with urllib.request.urlopen(req, timeout=10) as r:
-                              open(f"{d}/{y}.png", "wb").write(r.read())
-                              count += 1
-                      except Exception as e:
-                          if count == 0:
-                              print("ERR_SAMPLE:", url, e)
-          print("CUADROS_MAPA_DESCARGADOS:", count)
+                      tasks.append((z, x, y))
+
+          def download_tile(item):
+              z, x, y = item
+              d = f"www/tiles/{z}/{x}"
+              os.makedirs(d, exist_ok=True)
+              url = f"https://{host}/{z}/{x}/{y}.png"
+              for _ in range(2):
+                  try:
+                      req = urllib.request.Request(url, headers=headers)
+                      with urllib.request.urlopen(req, timeout=12) as r:
+                          open(f"{d}/{y}.png", "wb").write(r.read())
+                          return 1
+                  except Exception:
+                      time.sleep(0.2)
+              return 0
+
+          with ThreadPoolExecutor(max_workers=6) as ex:
+              ok = sum(ex.map(download_tile, tasks))
+          print(f"VALLES_DEL_TUY_DESCARGADOS: {ok} / {len(tasks)}")
           EOF
           npx cap add android
           python3 - << 'EOF'
